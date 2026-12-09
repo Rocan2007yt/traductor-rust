@@ -20,8 +20,9 @@ impl SettingsPanel {
     pub fn show(&mut self, ui: &mut Ui, state: &AppState, open: &mut bool) {
         if !*open { return; }
 
+        let mut is_open = *open;
         egui::Window::new("⚙️ Configuración")
-            .open(open)
+            .open(&mut is_open)
             .resizable(true)
             .default_width(500.0)
             .show(ui.ctx(), |ui| {
@@ -124,6 +125,7 @@ impl SettingsPanel {
                     });
                 });
             });
+        *open = is_open;
     }
 }
 

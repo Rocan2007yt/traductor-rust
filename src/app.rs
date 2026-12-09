@@ -20,7 +20,6 @@ use crate::ui::{
 use open;
 
 /// Estado global compartido entre paneles
-#[derive(Clone)]
 pub struct AppState {
     pub settings: Arc<RwLock<AppSettings>>,
     pub translator: Arc<Translator>,
@@ -29,7 +28,7 @@ pub struct AppState {
     pub translation_cache: Arc<TranslationCache>,
     pub model_manager: Arc<ModelManager>,
     pub ui_state: Arc<RwLock<UiState>>,
-    pub toasts: Mutex<Toasts>,
+    pub toasts: Arc<Mutex<Toasts>>,
     pub history: Arc<RwLock<Vec<TranslationRecord>>>,
 }
 
@@ -71,7 +70,7 @@ impl TraductorApp {
         let settings = Arc::new(RwLock::new(settings));
 
         let lang_detector = Arc::new(LanguageDetector::new());
-        let translation_cache = Arc::new(TranslationCache::new(1000));
+        let translation_cache = TranslationCache::new(1000);
         let model_manager = Arc::new(ModelManager::new(
             model_paths::TRANSLATION_MODELS_DIR.into(),
             model_paths::OCR_MODELS_DIR.into(),
@@ -85,15 +84,15 @@ impl TraductorApp {
 
         let ocr_engine: Arc<dyn OcrEngine> = Arc::new(SherpaOcr::new(
             model_paths::OCR_MODELS_DIR.into(),
-            settings.read().ocr.clone(),
+            settings.read().ocr.clone().into(),
         ));
 
         let history = Arc::new(RwLock::new(Self::load_history()));
 
         let ui_state = Arc::new(RwLock::new(UiState::default()));
-        let toasts = Mutex::new(Toasts::new()
+        let toasts = Arc::new(Mutex::new(Toasts::new()
             .with_anchor(egui_notify::Anchor::BottomRight)
-            .with_margin([16.0, 16.0]));
+            .with_margin(egui::Vec2::new(16.0, 16.0))));
 
         let state = AppState {
             settings,
@@ -132,7 +131,7 @@ impl TraductorApp {
 
         if history_path.exists() {
             if let Ok(data) = std::fs::read(&history_path) {
-                if let Ok(records) = rmp_serde::from_slice(&data) {
+                if let Ok(records) = rmp_serde::from_slice::<Vec<TranslationRecord>>(&data) {
                     info!("Historial cargado: {} registros", records.len());
                     return records;
                 }
@@ -233,11 +232,11 @@ impl eframe::App for TraductorApp {
                     let trans_ready = model_manager.is_translation_ready();
                     let ocr_ready = model_manager.is_ocr_ready();
                     let (color, text) = if trans_ready && ocr_ready {
-                        (ui.style().visuals.success_fg_color, "✅ Modelos listos")
+                        (egui::Color32::GREEN, "✅ Modelos listos")
                     } else if trans_ready || ocr_ready {
-                        (ui.style().visuals.warn_fg_color, "⚠️ Modelos parciales")
+                        (egui::Color32::YELLOW, "⚠️ Modelos parciales")
                     } else {
-                        (ui.style().visuals.error_fg_color, "❌ Modelos faltantes")
+                        (egui::Color32::RED, "❌ Modelos faltantes")
                     };
                     ui.colored_label(color, text);
                 });
@@ -386,7 +385,7 @@ impl TraductorApp {
     fn swap_languages(&self) {
         let mut settings = self.state.settings.write();
         std::mem::swap(&mut settings.translation.source_lang, &mut settings.translation.target_lang);
-        settings.translation.save().ok();
+        settings.save().ok();
         self.state.ui_state.write().needs_repaint = true;
         self.toast_success("Idiomas intercambiados");
     }
@@ -497,8 +496,9 @@ impl TraductorApp {
     }
 
     fn show_about_dialog(&self, ui: &mut egui::Ui, open: &mut bool) {
+        let mut is_open = *open;
         egui::Window::new("ℹ️ Acerca de Traductor Rust")
-            .open(open)
+            .open(&mut is_open)
             .resizable(false)
             .collapsible(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
@@ -520,9 +520,10 @@ impl TraductorApp {
                     ui.label("• lingua-rs - Detección de idioma");
                     ui.add_space(16.0);
                     if ui.button("Cerrar").clicked() {
-                        *open = false;
+                        is_open = false;
                     }
                 });
             });
+        *open = is_open;
     }
 }

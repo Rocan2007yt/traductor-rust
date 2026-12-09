@@ -52,8 +52,8 @@ pub enum StatusKind {
     Warning,
 }
 
-/// Toast personalizado para &Toasts
-pub fn show_toast(toasts: &Toasts, message: &str, kind: ToastKind) {
+/// Toast personalizado para &mut Toasts
+pub fn show_toast(toasts: &mut Toasts, message: &str, kind: ToastKind) {
     match kind {
         ToastKind::Success => { toasts.success(message); }
         ToastKind::Error => { toasts.error(message); }
@@ -64,7 +64,7 @@ pub fn show_toast(toasts: &Toasts, message: &str, kind: ToastKind) {
 
 /// Toast personalizado para Mutex<Toasts>
 pub fn show_toast_mutex(toasts: &parking_lot::Mutex<egui_notify::Toasts>, message: &str, kind: ToastKind) {
-    let toasts_guard = toasts.lock();
+    let mut toasts_guard = toasts.lock();
     match kind {
         ToastKind::Success => { toasts_guard.success(message); }
         ToastKind::Error => { toasts_guard.error(message); }

@@ -43,7 +43,7 @@ struct CacheStatsInternal {
 pub struct TranslationCache {
     cache: RwLock<LruCache<String, CacheEntry>>,
     stats: RwLock<CacheStatsInternal>,
-    persist_path: Option<PathBuf>,
+    persist_path: RwLock<Option<PathBuf>>,
     auto_save_interval: std::time::Duration,
     last_save: RwLock<Instant>,
 }
@@ -54,7 +54,7 @@ impl TranslationCache {
         Arc::new(Self {
             cache: RwLock::new(LruCache::new(capacity)),
             stats: RwLock::new(CacheStatsInternal::default()),
-            persist_path: None,
+            persist_path: RwLock::new(None),
             auto_save_interval: std::time::Duration::from_secs(60),
             last_save: RwLock::new(Instant::now()),
         })
@@ -62,7 +62,7 @@ impl TranslationCache {
 
     pub fn with_persistence(max_entries: usize, path: PathBuf) -> Arc<Self> {
         let cache = Self::new(max_entries);
-        cache.persist_path = Some(path.clone());
+        *cache.persist_path.write() = Some(path.clone());
         cache.load_from_disk(&path);
         cache
     }
@@ -131,7 +131,8 @@ impl TranslationCache {
     }
 
     pub fn save_to_disk(&self) -> Result<()> {
-        if let Some(path) = &self.persist_path {
+        let path = self.persist_path.read().clone();
+        if let Some(path) = path {
             let cache = self.cache.read();
             let entries: Vec<_> = cache.iter()
                 .map(|(k, v)| (k.clone(), v.value.clone()))
@@ -139,7 +140,7 @@ impl TranslationCache {
 
             let mut buf = Vec::new();
             entries.serialize(&mut Serializer::new(&mut buf))?;
-            std::fs::write(path, buf)?;
+            std::fs::write(&path, buf)?;
             *self.last_save.write() = Instant::now();
             debug!("Cache guardado: {} entradas", entries.len());
         }
@@ -172,6 +173,10 @@ impl TranslationCache {
         if last.elapsed() >= self.auto_save_interval {
             self.save_to_disk().ok();
         }
+    }
+
+    pub fn set_persist_path(&self, path: PathBuf) {
+        *self.persist_path.write() = Some(path);
     }
 
     pub fn set_auto_save_interval(&mut self, interval: std::time::Duration) {

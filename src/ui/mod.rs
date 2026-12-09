@@ -9,7 +9,7 @@ pub mod history_panel;
 use crate::lang::Language;
 
 /// Estado de UI compartido
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct UiState {
     // Paneles visibles
     pub show_translator: bool,

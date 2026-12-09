@@ -108,7 +108,7 @@ impl OcrEngine for SherpaOcr {
         let mut results = Vec::new();
 
         for (x, y, w, h) in regions {
-            let region = image::imageops::crop_imm(image, x as u32, y as u32, w as u32, h as u32);
+            let region = image::imageops::crop_imm(image, *x as u32, *y as u32, *w as u32, *h as u32);
             let region_img = region.to_image();
 
             match self.recognize(&region_img) {

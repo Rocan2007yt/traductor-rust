@@ -4,6 +4,7 @@ use egui::{RichText, Ui, Vec2};
 use image::{ImageBuffer, Rgba};
 use crate::app::{AppState, TranslationRecord, SourceType};
 use crate::lang::Language;
+use uuid;
 
 pub struct OcrPanel {
     dropped_image: Option<ImageBuffer<Rgba<u8>, Vec<u8>>>,
@@ -114,7 +115,47 @@ impl OcrPanel {
                 if btn.clicked() {
                     if let Some(img) = self.dropped_image.clone() {
                         self.processing = true;
-                        state.process_ocr_image(img);
+                        
+                        // Procesar OCR en hilo separado
+                        let ocr_engine = state.ocr_engine.clone();
+                        let translator = state.translator.clone();
+                        let lang_detector = state.lang_detector.clone();
+                        let history = state.history.clone();
+                        let ui_state = state.ui_state.clone();
+                        let settings = state.settings.read().clone();
+                        
+                        std::thread::spawn(move || {
+                            let start = std::time::Instant::now();
+                            if let Ok(result) = ocr_engine.recognize(&img) {
+                                if !result.text.trim().is_empty() {
+                                    ui_state.write().ocr_result = Some(result.text.clone());
+
+                                    let source_lang = if settings.translation.source_lang == Language::Auto {
+                                        lang_detector.detect(&result.text).unwrap_or(Language::English)
+                                    } else {
+                                        settings.translation.source_lang
+                                    };
+                                    let target_lang = settings.translation.target_lang;
+
+                                    if let Ok(translated) = translator.translate(&result.text, source_lang, target_lang) {
+                                        let record = TranslationRecord {
+                                            id: uuid::Uuid::new_v4(),
+                                            timestamp: chrono::Local::now(),
+                                            source_lang,
+                                            target_lang,
+                                            source_text: result.text.clone(),
+                                            translated_text: translated.clone(),
+                                            source_type: SourceType::Image,
+                                            duration_ms: start.elapsed().as_millis() as u64,
+                                        };
+                                        history.write().insert(0, record);
+                                        ui_state.write().last_ocr_result = Some((result.text, translated, source_lang, target_lang));
+                                        ui_state.write().needs_repaint = true;
+                                    }
+                                }
+                            }
+                            ui_state.write().needs_repaint = true;
+                        });
                     }
                 }
 

@@ -16,7 +16,7 @@ impl TranslatorFactory {
         settings: TranslationSettings,
         model_manager: Arc<ModelManager>,
     ) -> Result<Translator> {
-        let cache = Arc::new(TranslationCache::new(settings.cache_max_entries));
+        let cache = TranslationCache::new(settings.cache_max_entries);
         Ok(Translator::new(settings, model_manager, cache))
     }
 

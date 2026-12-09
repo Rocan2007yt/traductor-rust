@@ -315,9 +315,8 @@ impl LanguageDetector {
         }
 
         let mut best: Option<(Language, f64)> = None;
-        for cl in self.detector.compute_language_confidence_values(text) {
-            if let Some(lang) = Self::lingua_to_language(cl.language()) {
-                let conf = cl.confidence();
+        for (lingua_lang, conf) in self.detector.compute_language_confidence_values(text) {
+            if let Some(lang) = Self::lingua_to_language(lingua_lang) {
                 if best.is_none() || conf > best.unwrap().1 {
                     best = Some((lang, conf));
                 }

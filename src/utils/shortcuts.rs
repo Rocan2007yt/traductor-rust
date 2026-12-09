@@ -156,7 +156,7 @@ pub fn format_hotkey(modifiers: Modifiers, key: Code) -> String {
     parts.join("+")
 }
 
-fn format_key_code(key: Code) -> String {
+fn format_key_code(key: Code) -> &'static str {
     match key {
         Code::KeyA => "A", Code::KeyB => "B", Code::KeyC => "C", Code::KeyD => "D",
         Code::KeyE => "E", Code::KeyF => "F", Code::KeyG => "G", Code::KeyH => "H",
@@ -177,5 +177,5 @@ fn format_key_code(key: Code) -> String {
         Code::PageDown => "PageDown", Code::ArrowUp => "Up", Code::ArrowDown => "Down",
         Code::ArrowLeft => "Left", Code::ArrowRight => "Right",
         _ => "?",
-    }.to_string()
+    }
 }

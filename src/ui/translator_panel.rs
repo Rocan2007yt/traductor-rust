@@ -58,7 +58,7 @@ impl TranslatorPanel {
         if source_lang != settings.translation.source_lang || target_lang != settings.translation.target_lang {
             settings.translation.source_lang = source_lang;
             settings.translation.target_lang = target_lang;
-            settings.translation.save().ok();
+            settings.save().ok();
             ui_state.needs_repaint = true;
         }
         drop(settings);
@@ -80,7 +80,7 @@ impl TranslatorPanel {
                     .frame(true)
                     .show(ui);
 
-                if response.changed() && !self.source_text.trim().is_empty() {
+                if response.response.changed() && !self.source_text.trim().is_empty() {
                     self.trigger_translation(state, &self.source_text, source_lang, target_lang);
                 }
 
@@ -137,29 +137,32 @@ impl TranslatorPanel {
         let translator = state.translator.clone();
         let history = state.history.clone();
         let ui_state = state.ui_state.clone();
+        let lang_detector = state.lang_detector.clone();
 
         let from_lang = if from == Language::Auto {
-            state.lang_detector.detect(text).unwrap_or(Language::English)
+            lang_detector.detect(text).unwrap_or(Language::English)
         } else {
             from
         };
 
+        let text_owned = text.to_string();
+
         std::thread::spawn(move || {
             let start = std::time::Instant::now();
-            if let Ok(translated) = translator.translate(text, from_lang, to) {
+            if let Ok(translated) = translator.translate(&text_owned, from_lang, to) {
                 let duration = start.elapsed().as_millis() as u64;
                 let record = TranslationRecord {
                     id: uuid::Uuid::new_v4(),
                     timestamp: chrono::Local::now(),
                     source_lang: from_lang,
                     target_lang: to,
-                    source_text: text.to_string(),
+                    source_text: text_owned.clone(),
                     translated_text: translated.clone(),
                     source_type: SourceType::Text,
                     duration_ms: duration,
                 };
                 history.write().insert(0, record);
-                ui_state.write().last_translation = Some((text.to_string(), translated));
+                ui_state.write().last_translation = Some((text_owned, translated));
                 ui_state.write().needs_repaint = true;
             }
         });
