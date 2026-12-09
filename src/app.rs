@@ -516,12 +516,10 @@ impl TraductorApp {
     }
 
     fn show_about_dialog(&self, ui: &mut egui::Ui, open: &mut bool) {
-        let mut is_open = *open;
         egui::Window::new("ℹ️ Acerca de Traductor Rust")
             .resizable(false)
             .collapsible(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .open(&mut is_open)
             .show(ui.ctx(), |ui| {
                 ui.vertical_centered(|ui| {
                     ui.add_space(16.0);
@@ -540,10 +538,9 @@ impl TraductorApp {
                     ui.label("• lingua-rs - Detección de idioma");
                     ui.add_space(16.0);
                     if ui.button("Cerrar").clicked() {
-                        is_open = false;
+                        *open = false;
                     }
                 });
             });
-        *open = is_open;
     }
 }
