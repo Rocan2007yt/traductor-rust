@@ -22,7 +22,7 @@ tokenizers = { version = "0.20", optional = true }
 sherpa-onnx = { version = "1.13", optional = true }
 
 # Detección de idioma
-lingua = { version = "1.8", features = ["norwegian"] }
+lingua = { version = "1.8", features = ["bokmal"] }
 
 # Utilidades
 serde = { version = "1.0", features = ["derive"] }
