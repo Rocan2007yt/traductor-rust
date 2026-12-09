@@ -4,7 +4,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{anyhow, Context, Result};
-use ort::{GraphOptimizationLevel, Session, SessionBuilder};
+use ort::session::{Session, SessionBuilder};
+use ort::GraphOptimizationLevel;
 use tokenizers::Tokenizer;
 use tracing::{debug, info, warn};
 

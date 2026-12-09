@@ -58,8 +58,9 @@ fn main() {
 }
 
 fn should_download_models() -> bool {
-    if env::var("CI").is_ok() {
-        return true;
+    // No descargar en CI - los modelos se descargan en runtime o se incluyen en releases
+    if env::var("CI").is_ok() || env::var("SKIP_MODEL_DOWNLOAD").is_ok() {
+        return false;
     }
 
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();

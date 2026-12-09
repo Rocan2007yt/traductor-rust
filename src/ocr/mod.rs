@@ -88,64 +88,6 @@ impl OcrFactory {
     }
 }
 
-/// Preprocesamiento de imagen para OCR
-pub mod preprocess {
-    use image::{ImageBuffer, Rgba};
-
-    #[derive(Debug, Clone, Copy)]
-    pub struct PreprocessOptions {
-        pub max_dimension: u32,
-        pub enhance_contrast: bool,
-        pub denoise: bool,
-        pub binarize: bool,
-        pub deskew: bool,
-    }
-
-    impl Default for PreprocessOptions {
-        fn default() -> Self {
-            Self {
-                max_dimension: 3200,
-                enhance_contrast: true,
-                denoise: true,
-                binarize: false,
-                deskew: false,
-            }
-        }
-    }
-
-    pub fn preprocess_for_ocr(
-        img: &ImageBuffer<Rgba<u8>, Vec<u8>>,
-        options: PreprocessOptions,
-    ) -> ImageBuffer<Rgba<u8>, Vec<u8>> {
-        let mut img = img.clone();
-        let (width, height) = img.dimensions();
-
-        if width > options.max_dimension || height > options.max_dimension {
-            let scale = (options.max_dimension as f32 / width.max(height) as f32).min(1.0);
-            let new_width = (width as f32 * scale) as u32;
-            let new_height = (height as f32 * scale) as u32;
-            img = image::imageops::resize(&img, new_width, new_height, image::imageops::FilterType::Lanczos3);
-        }
-
-        img
-    }
-
-    pub fn enhance_contrast(img: &ImageBuffer<Rgba<u8>, Vec<u8>>) -> ImageBuffer<Rgba<u8>, Vec<u8>> {
-        img
-    }
-
-    pub fn adaptive_binarize(img: &ImageBuffer<Rgba<u8>, Vec<u8>>) -> ImageBuffer<Rgba<u8>, Vec<u8>> {
-        img
-    }
-
-    pub fn crop_to_text_region(
-        img: &ImageBuffer<Rgba<u8>, Vec<u8>>,
-        padding: u32,
-    ) -> ImageBuffer<Rgba<u8>, Vec<u8>> {
-        img.clone()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,7 +96,7 @@ mod tests {
     #[test]
     fn test_preprocess_resize() {
         let img = ImageBuffer::from_fn(4000, 3000, |_, _| Rgba([128, 128, 128, 255]));
-        let opts = PreprocessOptions::default();
+        let opts = preprocess::PreprocessOptions::default();
         let result = preprocess::preprocess_for_ocr(&img, opts);
         assert!(result.width() <= 3200);
         assert!(result.height() <= 3200);
