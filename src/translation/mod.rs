@@ -103,7 +103,7 @@ impl Translator {
 
         info!("Traductor inicializado: primary={}, fallback={}",
             primary.name(),
-            fallback.as_ref().map(|f| f.name()).unwrap_or("none")
+            fallback.as_ref().map(|f: &Box<dyn TranslationBackend>| f.name()).unwrap_or("none")
         );
 
         Self {

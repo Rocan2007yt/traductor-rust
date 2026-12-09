@@ -70,12 +70,12 @@ strip = true
 opt-level = 3
 
 [features]
-default = ["global-hotkeys", "camera"]
+default = ["argos-translate", "opus-onnx", "sherpa-ocr", "global-hotkeys", "camera"]
 argos-translate = ["pyo3"]
 opus-onnx = ["ort", "tokenizers"]
 sherpa-ocr = ["sherpa-onnx"]
 global-hotkeys = ["global-hotkey"]
 camera = ["arboard"]
 
-# Feature para build mínimo en CI
-ci = []
+# Feature para build mínimo en CI - solo core GUI + hotkeys + clipboard
+ci = ["global-hotkeys", "camera", "sherpa-ocr"]

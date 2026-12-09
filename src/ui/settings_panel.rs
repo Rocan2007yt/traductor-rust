@@ -36,7 +36,9 @@ impl SettingsPanel {
                         .selected_text(self.temp_settings.translation.engine.name())
                         .show_ui(ui, |ui| {
                             ui.selectable_value(&mut self.temp_settings.translation.engine, TranslationEngine::Auto, "Automático");
+                            #[cfg(feature = "argos-translate")]
                             ui.selectable_value(&mut self.temp_settings.translation.engine, TranslationEngine::ArgosTranslate, "Argos Translate");
+                            #[cfg(feature = "opus-onnx")]
                             ui.selectable_value(&mut self.temp_settings.translation.engine, TranslationEngine::OpusOnnx, "OPUS-MT (ONNX)");
                         });
 
