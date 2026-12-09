@@ -1,0 +1,51 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# Modelos (se descargan automáticamente)
+assets/models/translation/*.argosmodel
+assets/models/ocr/*.onnx
+assets/models/ocr/*.txt
+
+# Logs
+logs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+*.msi
+*.dmg
+*.app
+*.AppImage
+*.deb
+*.rpm
+*.exe
+
+# Configuración local (contiene paths absolutos)
+settings.local.json
+
+# Benchmarks
+benches/target/
+
+# Carpeta de datos en desarrollo
+data/
+
+# Python cache (para argos-translate)
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Cargo install
+~/.cargo/
