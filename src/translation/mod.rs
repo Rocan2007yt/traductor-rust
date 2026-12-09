@@ -1,7 +1,9 @@
 //! Módulo de traducción offline
 
+#[cfg(feature = "argos-translate")]
 pub mod argos;
 pub mod cache;
+#[cfg(feature = "opus-onnx")]
 pub mod opus_onnx;
 pub mod engine;
 
@@ -20,7 +22,9 @@ use crate::settings::{ModelManager, TranslationSettings};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TranslationEngine {
+    #[cfg(feature = "argos-translate")]
     ArgosTranslate,
+    #[cfg(feature = "opus-onnx")]
     OpusOnnx,
     Auto,
 }
@@ -28,7 +32,9 @@ pub enum TranslationEngine {
 impl TranslationEngine {
     pub fn name(&self) -> &'static str {
         match self {
+            #[cfg(feature = "argos-translate")]
             TranslationEngine::ArgosTranslate => "Argos Translate",
+            #[cfg(feature = "opus-onnx")]
             TranslationEngine::OpusOnnx => "OPUS-MT (ONNX)",
             TranslationEngine::Auto => "Automático",
         }
@@ -42,6 +48,35 @@ pub trait TranslationBackend: Send + Sync {
     fn supported_pairs(&self) -> Vec<(Language, Language)>;
     fn translate(&self, text: &str, from: Language, to: Language) -> Result<String>;
     fn shutdown(&self);
+}
+
+/// Backend mock para cuando no hay features de traducción habilitadas
+#[cfg(not(any(feature = "argos-translate", feature = "opus-onnx")))]
+mod mock_backend {
+    use super::*;
+    use crate::lang::Language;
+    
+    pub struct MockBackend;
+    
+    impl TranslationBackend for MockBackend {
+        fn name(&self) -> &'static str {
+            "Mock (sin features de traducción)"
+        }
+        
+        fn is_ready(&self) -> bool {
+            false
+        }
+        
+        fn supported_pairs(&self) -> Vec<(Language, Language)> {
+            vec![]
+        }
+        
+        fn translate(&self, _text: &str, _from: Language, _to: Language) -> Result<String> {
+            Err(anyhow::anyhow!("No hay backend de traducción disponible. Habilita features 'argos-translate' u 'opus-onnx'"))
+        }
+        
+        fn shutdown(&self) {}
+    }
 }
 
 /// Traductor principal que gestiona backends y cache
@@ -60,8 +95,8 @@ impl Translator {
         cache: Arc<TranslationCache>,
     ) -> Self {
         let primary = Self::create_backend(settings.engine, &model_manager, &settings);
-        let fallback = if settings.engine != TranslationEngine::OpusOnnx {
-            Some(Self::create_backend(TranslationEngine::OpusOnnx, &model_manager, &settings))
+        let fallback = if settings.engine != TranslationEngine::Auto {
+            None
         } else {
             None
         };
@@ -86,17 +121,27 @@ impl Translator {
         settings: &TranslationSettings,
     ) -> Box<dyn TranslationBackend> {
         match engine {
+            #[cfg(feature = "argos-translate")]
             TranslationEngine::ArgosTranslate => {
                 Box::new(argos::ArgosBackend::new(model_manager.clone(), settings.clone()))
             }
+            #[cfg(feature = "opus-onnx")]
             TranslationEngine::OpusOnnx => {
                 Box::new(opus_onnx::OpusOnnxBackend::new(model_manager.clone(), settings.clone()))
             }
             TranslationEngine::Auto => {
+                // Try argos-translate first, then opus-onnx
+                #[cfg(feature = "argos-translate")]
                 if model_manager.is_translation_ready() {
-                    Box::new(argos::ArgosBackend::new(model_manager.clone(), settings.clone()))
-                } else {
-                    Box::new(opus_onnx::OpusOnnxBackend::new(model_manager.clone(), settings.clone()))
+                    return Box::new(argos::ArgosBackend::new(model_manager.clone(), settings.clone()));
+                }
+                #[cfg(feature = "opus-onnx")]
+                {
+                    return Box::new(opus_onnx::OpusOnnxBackend::new(model_manager.clone(), settings.clone()));
+                }
+                #[cfg(not(any(feature = "argos-translate", feature = "opus-onnx")))]
+                {
+                    return Box::new(mock_backend::MockBackend);
                 }
             }
         }

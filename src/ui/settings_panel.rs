@@ -1,6 +1,6 @@
 //! Panel de configuración
 
-use egui::{RichText, Ui};
+use egui::Ui;
 use crate::app::AppState;
 use crate::lang::Language;
 use crate::settings::{AppSettings, OcrEngineType, Theme};

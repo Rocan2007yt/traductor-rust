@@ -1,5 +1,6 @@
 //! Módulo OCR con sherpa-onnx PP-OCRv4
 
+#[cfg(feature = "sherpa-ocr")]
 pub mod sherpa;
 pub mod preprocess;
 
@@ -66,23 +67,71 @@ impl From<OcrSettings> for OcrConfig {
     }
 }
 
+/// Mock OCR engine para cuando no hay feature sherpa-ocr
+#[cfg(not(feature = "sherpa-ocr"))]
+mod mock_ocr {
+    use super::*;
+    use crate::ocr::OcrConfig;
+    use std::path::PathBuf;
+    
+    pub struct MockOcr;
+    
+    impl MockOcr {
+        pub fn new(_models_dir: PathBuf, _config: OcrConfig) -> Self {
+            Self
+        }
+    }
+    
+    impl OcrEngine for MockOcr {
+        fn name(&self) -> &'static str {
+            "Mock OCR (sin feature sherpa-ocr)"
+        }
+        
+        fn is_ready(&self) -> bool {
+            false
+        }
+        
+        fn recognize(&self, _image: &RgbaImage) -> Result<OcrResult> {
+            Err(anyhow::anyhow!("OCR no disponible. Habilita feature 'sherpa-ocr'"))
+        }
+        
+        fn recognize_with_regions(&self, _image: &RgbaImage, _regions: &[(i32, i32, i32, i32)]) -> Result<Vec<OcrResult>> {
+            Err(anyhow::anyhow!("OCR no disponible. Habilita feature 'sherpa-ocr'"))
+        }
+        
+        fn shutdown(&self) {}
+    }
+}
+
 /// Factory para crear motores OCR
 pub struct OcrFactory;
 
 impl OcrFactory {
     pub fn create(settings: OcrSettings) -> Arc<dyn OcrEngine> {
         match settings.engine {
+            #[cfg(feature = "sherpa-ocr")]
             crate::settings::OcrEngineType::SherpaOnnx => {
                 Arc::new(sherpa::SherpaOcr::new(
                     "assets/models/ocr".into(),
                     settings.into(),
                 ))
             }
+            #[cfg(not(feature = "sherpa-ocr"))]
+            crate::settings::OcrEngineType::SherpaOnnx => {
+                Arc::new(mock_ocr::MockOcr)
+            }
             crate::settings::OcrEngineType::Tesseract => {
-                Arc::new(sherpa::SherpaOcr::new(
-                    "assets/models/ocr".into(),
-                    settings.into(),
-                ))
+                #[cfg(feature = "sherpa-ocr")]
+                {
+                    Arc::new(sherpa::SherpaOcr::new(
+                        "assets/models/ocr".into(),
+                        settings.into(),
+                    ))
+                }
+                #[cfg(not(feature = "sherpa-ocr"))]
+                {
+                    Arc::new(mock_ocr::MockOcr)
+                }
             }
         }
     }

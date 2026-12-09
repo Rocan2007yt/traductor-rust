@@ -1,9 +1,147 @@
 //! Componentes de UI reutilizables
 
-use egui::{Color32, RichText, Ui};
-use egui_notify::Toasts;
+use egui::{Color32, RichText, Ui, Vec2};
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
 use crate::lang::Language;
+
+/// Simple toast notification system (reemplazo de egui-notify)
+#[derive(Default, Clone)]
+pub struct Toasts {
+    toasts: VecDeque<Toast>,
+    anchor: Anchor,
+    margin: Vec2,
+}
+
+#[derive(Clone)]
+struct Toast {
+    message: String,
+    kind: ToastKind,
+    created: Instant,
+    duration: Duration,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Anchor {
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl Default for Anchor {
+    fn default() -> Self {
+        Anchor::BottomRight
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToastKind {
+    Success,
+    Error,
+    Warning,
+    Info,
+}
+
+impl Toasts {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn with_anchor(mut self, anchor: Anchor) -> Self {
+        self.anchor = anchor;
+        self
+    }
+
+    pub fn with_margin(mut self, margin: Vec2) -> Self {
+        self.margin = margin;
+        self
+    }
+
+    pub fn success(&mut self, message: &str) {
+        self.toasts.push_back(Toast {
+            message: message.to_string(),
+            kind: ToastKind::Success,
+            created: Instant::now(),
+            duration: Duration::from_secs(4),
+        });
+    }
+
+    pub fn error(&mut self, message: &str) {
+        self.toasts.push_back(Toast {
+            message: message.to_string(),
+            kind: ToastKind::Error,
+            created: Instant::now(),
+            duration: Duration::from_secs(6),
+        });
+    }
+
+    pub fn warning(&mut self, message: &str) {
+        self.toasts.push_back(Toast {
+            message: message.to_string(),
+            kind: ToastKind::Warning,
+            created: Instant::now(),
+            duration: Duration::from_secs(5),
+        });
+    }
+
+    pub fn info(&mut self, message: &str) {
+        self.toasts.push_back(Toast {
+            message: message.to_string(),
+            kind: ToastKind::Info,
+            created: Instant::now(),
+            duration: Duration::from_secs(4),
+        });
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) {
+        let mut toasts_to_remove = Vec::new();
+        
+        for (i, toast) in self.toasts.iter_mut().enumerate() {
+            let elapsed = toast.created.elapsed();
+            if elapsed >= toast.duration {
+                toasts_to_remove.push(i);
+                continue;
+            }
+
+            // Calcular posición
+            let (x, y) = match self.anchor {
+                Anchor::TopLeft => (self.margin.x, self.margin.y + i as f32 * 80.0),
+                Anchor::TopRight => (ctx.screen_rect().width() - self.margin.x - 300.0, self.margin.y + i as f32 * 80.0),
+                Anchor::BottomLeft => (self.margin.x, ctx.screen_rect().height() - self.margin.y - (i as f32 + 1.0) * 80.0),
+                Anchor::BottomRight => (ctx.screen_rect().width() - self.margin.x - 300.0, ctx.screen_rect().height() - self.margin.y - (i as f32 + 1.0) * 80.0),
+            };
+
+            let color = match toast.kind {
+                ToastKind::Success => Color32::GREEN,
+                ToastKind::Error => Color32::RED,
+                ToastKind::Warning => Color32::YELLOW,
+                ToastKind::Info => Color32::LIGHT_BLUE,
+            };
+
+            egui::Area::new(egui::Id::new(format!("toast_{}", i)))
+                .fixed_pos(egui::pos2(x, y))
+                .show(ctx, |ui| {
+                    egui::Frame::none()
+                        .fill(color.gamma_multiply(0.9))
+                        .stroke(egui::Stroke::new(1.0_f32, Color32::BLACK))
+                        .rounding(egui::Rounding::same(8.0))
+                        .inner_margin(egui::Margin::same(12.0))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(&toast.message).color(Color32::WHITE).size(14.0));
+                            });
+                        });
+                });
+        }
+
+        // Remover toasts expirados (en orden inverso para mantener índices)
+        for &i in toasts_to_remove.iter().rev() {
+            self.toasts.remove(i);
+        }
+    }
+}
 
 /// Combo box para selección de idioma
 pub fn language_combo_box(ui: &mut Ui, label: &str, current: &mut Language, id_salt: &str) {
@@ -63,7 +201,7 @@ pub fn show_toast(toasts: &mut Toasts, message: &str, kind: ToastKind) {
 }
 
 /// Toast personalizado para Mutex<Toasts>
-pub fn show_toast_mutex(toasts: &parking_lot::Mutex<egui_notify::Toasts>, message: &str, kind: ToastKind) {
+pub fn show_toast_mutex(toasts: &parking_lot::Mutex<Toasts>, message: &str, kind: ToastKind) {
     let mut toasts_guard = toasts.lock();
     match kind {
         ToastKind::Success => { toasts_guard.success(message); }
@@ -71,14 +209,6 @@ pub fn show_toast_mutex(toasts: &parking_lot::Mutex<egui_notify::Toasts>, messag
         ToastKind::Warning => { toasts_guard.warning(message); }
         ToastKind::Info => { toasts_guard.info(message); }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ToastKind {
-    Success,
-    Error,
-    Warning,
-    Info,
 }
 
 /// Barra de progreso con texto

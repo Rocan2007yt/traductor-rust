@@ -4,20 +4,19 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use egui::Context;
-use egui_notify::Toasts;
 use parking_lot::{RwLock, Mutex};
 use tracing::{debug, info, warn};
 
 use crate::generated::model_paths;
 use crate::lang::{Language, LanguageDetector};
-use crate::ocr::{OcrEngine, OcrResult, sherpa::SherpaOcr};
+use crate::ocr::{OcrEngine, sherpa::SherpaOcr};
 use crate::settings::{AppSettings, ModelManager};
 use crate::translation::{TranslationCache, Translator};
 use crate::ui::{
     history_panel::HistoryPanel, ocr_panel::OcrPanel, settings_panel::SettingsPanel,
     translator_panel::TranslatorPanel, UiState,
 };
-use open;
+use crate::ui::components::Toasts;
 
 /// Estado global compartido entre paneles
 pub struct AppState {
@@ -90,8 +89,8 @@ impl TraductorApp {
         let history = Arc::new(RwLock::new(Self::load_history()));
 
         let ui_state = Arc::new(RwLock::new(UiState::default()));
-        let toasts = Arc::new(Mutex::new(Toasts::new()
-            .with_anchor(egui_notify::Anchor::BottomRight)
+        let toasts = Arc::new(Mutex::new(crate::ui::components::Toasts::new()
+            .with_anchor(crate::ui::components::Anchor::BottomRight)
             .with_margin(egui::Vec2::new(16.0, 16.0))));
 
         let state = AppState {
@@ -253,19 +252,29 @@ impl eframe::App for TraductorApp {
                 ui.heading("🌐 Traductor Rust");
                 ui.separator();
 
-                let buttons = [
-                    ("📝", "Traductor", &mut ui_state.show_translator),
-                    ("📷", "OCR / Imagen", &mut ui_state.show_ocr),
-                    ("📜", "Historial", &mut ui_state.show_history),
+                // Panel buttons - use indices to avoid borrow checker issues
+                let panels = [
+                    ("📝", "Traductor", 0),
+                    ("📷", "OCR / Imagen", 1),
+                    ("📜", "Historial", 2),
                 ];
-
-                for (icon, label, visible) in buttons {
+                
+                let show_vals = [ui_state.show_translator, ui_state.show_ocr, ui_state.show_history];
+                
+                for (icon, label, idx) in panels {
+                    let mut visible = show_vals[idx];
                     let btn = egui::Button::new(egui::RichText::new(format!("{}  {}", icon, label)).size(16.0))
-                        .fill(if *visible { ui.style().visuals.selection.bg_fill } else { egui::Color32::TRANSPARENT })
+                        .fill(if visible { ui.style().visuals.selection.bg_fill } else { egui::Color32::TRANSPARENT })
                         .frame(true)
                         .min_size([180.0, 40.0].into());
                     if ui.add(btn).clicked() {
-                        *visible = !*visible;
+                        visible = !visible;
+                        match idx {
+                            0 => ui_state.show_translator = visible,
+                            1 => ui_state.show_ocr = visible,
+                            2 => ui_state.show_history = visible,
+                            _ => {}
+                        }
                     }
                 }
 
@@ -306,14 +315,22 @@ impl eframe::App for TraductorApp {
             egui::TopBottomPanel::top("main_tabs").show_inside(ui, |ui| {
                 ui.horizontal_centered(|ui| {
                     let tabs = [
-                        ("📝 Traductor", &mut ui_state.show_translator),
-                        ("📷 OCR", &mut ui_state.show_ocr),
-                        ("📜 Historial", &mut ui_state.show_history),
+                        ("📝 Traductor", 0),
+                        ("📷 OCR", 1),
+                        ("📜 Historial", 2),
                     ];
-                    for (label, active) in tabs {
-                        let response = ui.selectable_label(*active, label);
+                    let show_vals = [ui_state.show_translator, ui_state.show_ocr, ui_state.show_history];
+                    for (label, idx) in tabs {
+                        let mut active = show_vals[idx];
+                        let response = ui.selectable_label(active, label);
                         if response.clicked() {
-                            *active = !*active;
+                            active = !active;
+                            match idx {
+                                0 => ui_state.show_translator = active,
+                                1 => ui_state.show_ocr = active,
+                                2 => ui_state.show_history = active,
+                                _ => {}
+                            }
                         }
                     }
                 });
@@ -384,7 +401,10 @@ impl TraductorApp {
 
     fn swap_languages(&self) {
         let mut settings = self.state.settings.write();
-        std::mem::swap(&mut settings.translation.source_lang, &mut settings.translation.target_lang);
+        let source = settings.translation.source_lang;
+        let target = settings.translation.target_lang;
+        settings.translation.source_lang = target;
+        settings.translation.target_lang = source;
         settings.save().ok();
         self.state.ui_state.write().needs_repaint = true;
         self.toast_success("Idiomas intercambiados");
@@ -496,12 +516,11 @@ impl TraductorApp {
     }
 
     fn show_about_dialog(&self, ui: &mut egui::Ui, open: &mut bool) {
-        let mut is_open = *open;
         egui::Window::new("ℹ️ Acerca de Traductor Rust")
-            .open(&mut is_open)
             .resizable(false)
             .collapsible(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .open(open)
             .show(ui.ctx(), |ui| {
                 ui.vertical_centered(|ui| {
                     ui.add_space(16.0);
@@ -520,10 +539,9 @@ impl TraductorApp {
                     ui.label("• lingua-rs - Detección de idioma");
                     ui.add_space(16.0);
                     if ui.button("Cerrar").clicked() {
-                        is_open = false;
+                        *open = false;
                     }
                 });
             });
-        *open = is_open;
     }
 }

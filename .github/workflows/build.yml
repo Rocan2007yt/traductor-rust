@@ -40,7 +40,7 @@ jobs:
           key: windows-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Build release (minimal features)
-        run: cargo build --release --no-default-features
+        run: cargo build --release --no-default-features --features ci
         env:
           CARGO_TERM_COLOR: always
 
@@ -90,7 +90,7 @@ jobs:
           key: linux-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Build release (minimal features)
-        run: cargo build --release --no-default-features
+        run: cargo build --release --no-default-features --features ci
         env:
           CARGO_TERM_COLOR: always
 
@@ -129,7 +129,7 @@ jobs:
           key: macos-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Build release (minimal features)
-        run: cargo build --release --no-default-features
+        run: cargo build --release --no-default-features --features ci
         env:
           CARGO_TERM_COLOR: always
 

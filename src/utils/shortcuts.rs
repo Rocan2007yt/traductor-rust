@@ -63,17 +63,16 @@ impl HotkeyManager {
     }
 
     pub fn process_events(&self) {
-        if let Ok(receiver) = GlobalHotKeyEvent::receiver() {
-            while let Ok(event) = receiver.try_recv() {
-                if event.state == HotKeyState::Pressed {
-                    for (action, hotkey) in self.hotkeys.lock().iter() {
-                        if event.id == hotkey.id() {
-                            debug!("Atajo activado: {:?}", action);
-                            if let Some(callback) = self.callbacks.lock().get(action) {
-                                callback();
-                            }
-                            break;
+        let receiver = GlobalHotKeyEvent::receiver();
+        while let Ok(event) = receiver.try_recv() {
+            if event.state == HotKeyState::Pressed {
+                for (action, hotkey) in self.hotkeys.lock().iter() {
+                    if event.id == hotkey.id() {
+                        debug!("Atajo activado: {:?}", action);
+                        if let Some(callback) = self.callbacks.lock().get(action) {
+                            callback();
                         }
+                        break;
                     }
                 }
             }

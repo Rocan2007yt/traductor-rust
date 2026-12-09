@@ -24,12 +24,17 @@ fn main() {
     }));
 
     // Ejecutar aplicación nativa con eframe
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_inner_size([1200.0, 800.0])
+        .with_min_inner_size([800.0, 600.0])
+        .with_title("Traductor Rust - Offline Translator with OCR");
+    
+    if let Some(icon) = load_icon() {
+        viewport = viewport.with_icon(icon);
+    }
+    
     let native_options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1200.0, 800.0])
-            .with_min_inner_size([800.0, 600.0])
-            .with_title("Traductor Rust - Offline Translator with OCR")
-            .with_icon(load_icon()),
+        viewport,
         centered: true,
         renderer: eframe::Renderer::Wgpu,
         multisampling: 4,
@@ -67,17 +72,17 @@ fn init_logging() {
     tracing::info!("OS: {}, Arch: {}", std::env::consts::OS, std::env::consts::ARCH);
 }
 
-fn load_icon() -> Option<egui::IconData> {
+fn load_icon() -> Option<std::sync::Arc<egui::IconData>> {
     let icon_path = std::path::Path::new("assets/icons/app.png");
     if icon_path.exists() {
         if let Ok(img) = image::open(icon_path) {
             let rgba = img.to_rgba8();
             let (width, height) = rgba.dimensions();
-            return Some(egui::IconData {
+            return Some(std::sync::Arc::new(egui::IconData {
                 rgba: rgba.into_raw(),
                 width,
                 height,
-            });
+            }));
         }
     }
     None
