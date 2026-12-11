@@ -82,4 +82,4 @@ ci = ["global-hotkeys", "camera", "sherpa-ocr"]
 
 # Patch para fix de ab_glyph 0.2.32 (campo privado)
 [patch.crates-io]
-ab_glyph = { version = "0.2.31" }
+ab_glyph = { version = "=0.2.31" }
