@@ -80,6 +80,6 @@ camera = ["arboard"]
 # Feature para build mínimo en CI - solo core GUI + hotkeys + clipboard
 ci = ["global-hotkeys", "camera", "sherpa-ocr"]
 
-# Patch para fix de ab_glyph 0.2.32 (campo privado)
+# Patch para fix de ab_glyph 0.2.32 (campo privado) - usar git source
 [patch.crates-io]
-ab_glyph = { version = "=0.2.31" }
+ab_glyph = { git = "https://github.com/alexheretic/ab-glyph", rev = "v0.2.31" }
